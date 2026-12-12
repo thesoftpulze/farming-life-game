@@ -7,6 +7,9 @@ import { t, setLang, guessLang, LANGS } from './i18n.js';
 import { showRewarded } from './ads.js';
 import { showVillage, showFishing, showShop3 } from './ui/panels.js';
 import { showDailyTasks } from './ui/daily.js';
+import { showAccount, askFarm } from './ui/account.js';
+import { Cloud, EVERY_MS } from './cloud/sync.js';
+import { FIREBASE } from './cloud/config.js';
 import { showBackup } from './ui/backup.js';
 import { switchToNew, keepOffline } from './offline.js';
 import { readCode } from './game/farmcode.js';
@@ -46,6 +49,17 @@ async function start() {
   const unlockAudio = () => audio.init();
   addEventListener('pointerdown', unlockAudio); addEventListener('keydown', unlockAudio);
 
+  // accounts: only for your own farm, and only when Firebase is set up (see src/cloud/config.js)
+  const q = new URLSearchParams(location.search), fake = q.has('fakecloud') && ['127.0.0.1', 'localhost'].includes(location.hostname);
+  const cloud = !friend && !q.has('demo') && (FIREBASE || fake) ? new Cloud({ game, ask: (kind, here, there) => askFarm(ui, kind, here, there),
+    getBackend: fake ? async () => (await import('/tools/fake-cloud.mjs')).fakeBackend(localStorage) : async () => (await import('./cloud/firebase.js')).firebaseBackend() }) : null;
+  if (cloud) {
+    if (cloud.meta && cloud.meta.on) cloud.start(); // logged in last time
+    setInterval(() => cloud.push(), EVERY_MS);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) cloud.push(); });
+    addEventListener('online', () => { if (cloud.meta && cloud.meta.on) cloud.start().then(() => cloud.push()); });
+  }
+
   ui.onUpgradesClick = () => { audio.play('tap'); const show = () => ui.showUpgrades(game.upgradeList(show)); show(); };
   ui.onSettingsClick = () => {
     audio.play('tap');
@@ -54,6 +68,7 @@ async function start() {
       onMusic: v => { game.S.music = v; audio.setMusic(v); game.save(); },
       onReset: () => game.reset(),
       onBackup: () => showBackup(ui, game),
+      onAccount: cloud && (() => showAccount(ui, game, cloud)),
       onLang: async code => { game.S.lang = code; game.save(); await setLang(code); location.reload(); },
       onLowGfx: v => { game.S.lowGfx = v; r.maxDpr = v ? 1 : (mobile ? 1.75 : 2); r.resize && r.resize(); game.save(); },
     });
@@ -88,7 +103,7 @@ async function start() {
   // ?demo=x,z unlocks everything and stands there (screenshots/testing only; never saved)
   const demo = new URLSearchParams(location.search).get('demo');
   if (demo) { game.resetting = true; const [dx, dz] = demo.split(',').map(Number); for (const p of game.places) if (!game.isOpen(p.def.id)) { game.S.money = 1e6; game.unlock(p); } game.reveal = null; game.S.decos = ['deco_fountain','deco_flowerbed','deco_swing','deco_arch']; game.S.up.helpers = 3; game.syncHelpers(); window.__step && 0; game.player.x = dx; game.player.z = dz; for (let i = 0; i < 300; i++) game.update(0.1, { x: 0, y: 0 }); game.player.x = dx; game.player.z = dz; for (let i = 0; i < 30; i++) game.update(0.1, { x: 0, y: 0 }); game.S.clock = +(new URLSearchParams(location.search).get('clock') ?? 0.45); game.time = 0; setTimeout(() => document.querySelectorAll('.backdrop, .confetti, .toast').forEach(e => e.remove()), 50); }
-  window.game = game; // handy for debugging in the console
+  window.game = game; window.cloud = cloud; // handy for debugging in the console
   // test hook: advance the game by `sec` seconds with a fixed joystick vector, then draw one frame
   window.__step = (sec, mx = 0, my = 0) => {
     for (let t = 0; t < sec; t += 1 / 30) game.update(1 / 30, { x: mx, y: my });

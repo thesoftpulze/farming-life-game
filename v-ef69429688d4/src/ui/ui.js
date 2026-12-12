@@ -52,7 +52,9 @@ export const ICONS = {
   sun: `<g ${s(4)}><path d="M32 4v8M32 52v8M4 32h8M52 32h8M12 12l6 6M46 46l6 6M12 52l6-6M46 18l6-6"/></g><circle cx="32" cy="32" r="14" fill="#ffd84a" ${s()}/>`,
   moon: `<path d="M40 8a24 24 0 1 0 16 34A20 20 0 0 1 40 8z" fill="#ffe9a0" ${s()}/><circle cx="26" cy="36" r="3" fill="#e0c46a"/><circle cx="34" cy="46" r="2" fill="#e0c46a"/>`,
   rain: `<path d="M16 38a10 10 0 0 1 2-20 14 14 0 0 1 26-2 10 10 0 0 1 4 22z" fill="#fff" ${s()}/><path d="M22 46l-3 8M32 46l-3 8M42 46l-3 8" stroke="#4a9fff" stroke-width="4" stroke-linecap="round"/>`,
-  snow: `<path d="M16 36a10 10 0 0 1 2-20 14 14 0 0 1 26-2 10 10 0 0 1 4 22z" fill="#fff" ${s()}/><g fill="#9fd0ff" ${s(1.5)}><circle cx="20" cy="48" r="4"/><circle cx="32" cy="54" r="4"/><circle cx="44" cy="48" r="4"/></g>`,
+  fog: `<path d="M18 30a10 10 0 0 1 2-18 13 13 0 0 1 24-2 10 10 0 0 1 4 20z" fill="#fff" ${s()}/><path d="M10 40h38M18 49h38M12 58h30" fill="none" stroke="#8fa9b5" stroke-width="5" stroke-linecap="round"/>`,
+  storm: `<path d="M16 36a10 10 0 0 1 2-20 14 14 0 0 1 26-2 10 10 0 0 1 4 22z" fill="#8d9bb0" ${s()}/><path d="M34 30l-12 16h9l-4 14 14-18h-9l6-12z" fill="#ffd84a" ${s(2.5)}/>`,
+  fruit: `<ellipse cx="32" cy="38" rx="19" ry="17" fill="#f5b53a" ${s()}/><path d="M32 21V12" ${s()}/><path d="M33 14q12-8 18 0-10 8-18 0z" fill="#6cc551" ${s(2.5)}/>`,
   leaf: `<path d="M10 54C8 30 24 10 54 10c0 30-20 46-44 44z" fill="#7fcf5b" ${s()}/><path d="M12 52C24 40 34 30 46 18" fill="none" ${s(2.5)}/>`,
   paint: `<path d="M32 8C16 8 6 20 6 32s10 24 22 24c4 0 6-2 6-5 0-4-4-5-4-9s3-6 8-6h6c8 0 12-6 12-12C56 14 46 8 32 8z" fill="#f2d3a8" ${s()}/><circle cx="20" cy="26" r="5" fill="#ff5b6e"/><circle cx="32" cy="18" r="5" fill="#ffc93c"/><circle cx="44" cy="24" r="5" fill="#3fb8af"/><circle cx="18" cy="40" r="5" fill="#c77dff"/>`,
   flag: `<path d="M14 58V8" ${s(4)}/><path d="M16 10c10-4 16 4 26 0 4-2 8-2 12 0v24c-4-2-8-2-12 0-10 4-16-4-26 0z" fill="#3fb8af" ${s()}/><circle cx="32" cy="22" r="5" fill="#ff5b6e"/>`,
@@ -145,7 +147,8 @@ export class UI {
     this.labels = new Labels(this.lblLayer);
     const tr = el('div', 'hud-tr'); rootEl.appendChild(tr);
     this.money = new Counter(tr, 'coin'); this.gems = new Counter(tr, 'gem');
-    this.clock = el('div', 'clock'); rootEl.appendChild(this.clock); this.setClock(0.5, '');
+    this.clock = el('button', 'clock'); rootEl.appendChild(this.clock); this.setClock(0.5, {});
+    this.clock.onclick = () => this._weatherText && this.toast(this._weatherText);
     this.seasonChip = el('button', 'season-chip'); rootEl.appendChild(this.seasonChip);
     this.seasonChip.onclick = () => this._season && this.toast(this._seasonInfo());
     const tl = el('div', 'hud-tl'); rootEl.appendChild(tl);
@@ -293,7 +296,7 @@ export class UI {
     const langs = state.langs || [];
     const langHtml = langs.length ? `<div class="set-row col"><div class="l">${icon('flag', 30)}${esc(t('Language'))}</div><div class="chips">${langs.map(l => `<button class="ui-btn chip ${l.code === state.lang ? 'on' : ''}" data-c="${esc(l.code)}">${esc(l.name)}</button>`).join('')}</div></div>` : '';
     const resetBtn = `<button class="ui-btn pbtn danger reset">${esc(t('Reset farm'))}</button>`;
-    const close = this.showPanel(t('Settings'), row('sound', 'sound', t('Sound')) + row('music', 'music', t('Music')) + row('lowGfx', 'graphics', t('Low graphics')) + langHtml + (h.onBackup ? `<button class="ui-btn pbtn primary bk">${esc(t('Save backup'))}</button>` : '') + `<div class="rs">${resetBtn}</div>`, []);
+    const close = this.showPanel(t('Settings'), row('sound', 'sound', t('Sound')) + row('music', 'music', t('Music')) + row('lowGfx', 'graphics', t('Low graphics')) + langHtml + (h.onAccount ? `<button class="ui-btn pbtn primary ac">${esc(t('Account'))}</button>` : '') + (h.onBackup ? `<button class="ui-btn pbtn primary bk">${esc(t('Save backup'))}</button>` : '') + `<div class="rs">${resetBtn}</div>`, []);
     const body = close.panel.querySelector('.body');
     body.querySelectorAll('.tog').forEach(b => b.onclick = () => {
       const k = b.dataset.k; st[k] = !st[k]; b.classList.toggle('on', st[k]);
@@ -303,6 +306,7 @@ export class UI {
       body.querySelectorAll('.chip').forEach(o => o.classList.toggle('on', o === c));
       h.onLang && h.onLang(c.dataset.c);
     });
+    const ac = body.querySelector('.ac'); if (ac) ac.onclick = () => { close(); h.onAccount(); };
     const bk = body.querySelector('.bk'); if (bk) bk.onclick = () => { close(); h.onBackup(); };
     const rs = body.querySelector('.rs');
     const ask = () => {
@@ -320,11 +324,13 @@ export class UI {
     segments.forEach((sg, i) => {
       const a0 = i * a - a / 2, a1 = a0 + a, mid = i * a;
       svg += `<path d="M110 110L${pt(a0, R)}A${R} ${R} 0 0 1 ${pt(a1, R)}z" fill="${sg.color || (i % 2 ? '#ffe9a0' : '#bfeee9')}" stroke="${O}" stroke-width="3"/>`;
-      svg += `<g transform="rotate(${mid} 110 110)"><g transform="translate(96 22) scale(.44)">${ICONS[sg.icon] || ICONS.star}</g><text x="110" y="70" text-anchor="middle" class="wl">${esc(sg.label)}</text></g>`;
+      // icon with the words under it, one or two lines; turned back while the wheel turns, so it always reads upright
+      const [w1, ...w2] = sg.label.split(' '), line = (y, w) => `<text y="${y}" text-anchor="middle" class="wl${w.length > 6 ? ' sm' : ''}">${esc(w)}</text>`;
+      svg += `<g transform="translate(${pt(mid, 69)})"><g class="wup"><g transform="translate(-12 -23) scale(.375)">${ICONS[sg.icon] || ICONS.star}</g>${line(9, w1)}${line(18.5, w2.join(' '))}</g></g>`;
     });
     svg += `</g><circle cx="110" cy="110" r="${R}" fill="none" stroke="${O}" stroke-width="6"/><circle cx="110" cy="110" r="14" fill="#ff5b6e" stroke="${O}" stroke-width="4"/></svg><div class="wptr"></div>`;
     const close = this.showPanel(t('Lucky Wheel'), `<div class="wheel">${svg}</div><div class="wres"></div>`, [], 'wheelp');
-    const p = close.panel, rot = p.querySelector('.wrot'), res = p.querySelector('.wres');
+    const p = close.panel, rot = p.querySelector('.wrot'), ups = p.querySelectorAll('.wup'), res = p.querySelector('.wres');
     const bs = el('div', 'btns'); p.appendChild(bs);
     let cur = 0, busy = false, left = spinsLeft;
     const btns = () => {
@@ -349,7 +355,7 @@ export class UI {
       const t0 = performance.now(), D = 3500; let lastSeg = Math.floor((from + a / 2) / a);
       const step = now => {
         const k = Math.min(1, (now - t0) / D), e = 1 - (1 - k) ** 4;
-        cur = from + (to - from) * e; rot.setAttribute('transform', `rotate(${cur.toFixed(2)} 110 110)`);
+        cur = from + (to - from) * e; rot.setAttribute('transform', `rotate(${cur.toFixed(2)} 110 110)`); ups.forEach(u => u.setAttribute('transform', `rotate(${(-cur).toFixed(2)})`));
         const sg = Math.floor((cur + a / 2) / a); if (sg !== lastSeg) { lastSeg = sg; this.onWheelTick && this.onWheelTick(); }
         if (k < 1) requestAnimationFrame(step);
         else { busy = false; res.innerHTML = `${icon(segments[idx].icon, 34)}<span class="num">${esc(t('You won {0}!', segments[idx].label))}</span>`; btns(); }
@@ -374,11 +380,13 @@ export class UI {
     body.innerHTML = this._shopHtml(list); body.scrollTop = st;
     body.querySelectorAll('.buy[data-i]').forEach(b => b.onclick = () => { const u = list[+b.dataset.i]; if (u.canAfford && u.onBuy) u.onBuy(); });
   }
-  setClock(dayFrac, weather) {
+  // Day or night, the weather now (or faded: coming soon) and fruit left to find. Tap it for a sentence.
+  setClock(dayFrac, w) {
+    this._weatherText = w.text;
     const night = dayFrac < 0.22 || dayFrac > 0.78;
-    const sig = night + '|' + weather;
+    const sig = [night, w.kind, w.soon, w.fruit].join('|');
     if (this._clockSig === sig) return; this._clockSig = sig;
-    this.clock.innerHTML = icon(night ? 'moon' : 'sun', 24) + (weather === 'rain' || weather === 'snow' ? icon(weather, 24) : '');
+    this.clock.innerHTML = icon(night ? 'moon' : 'sun', 24) + (w.kind ? icon(w.kind, 24) : w.soon ? `<span class="soon">${icon(w.soon, 24)}</span>` : '') + (w.fruit ? icon('fruit', 24) + `<b>${w.fruit}</b>` : '');
     this.clock.classList.toggle('night', night);
   }
   // Screen y for a label at (x, y), moved just below the mission box if it would sit behind it.

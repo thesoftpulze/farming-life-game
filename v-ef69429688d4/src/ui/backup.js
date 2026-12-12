@@ -12,7 +12,7 @@ export async function copyBox(box) {
 /** Letters typed in a box must not walk the farmer. */
 export const typingBoxes = root => root.querySelectorAll('.fin').forEach(x => { x.onkeydown = e => { if (e.key !== 'Escape') e.stopPropagation(); }; x.onkeyup = e => e.stopPropagation(); });
 
-const about = S => t('Level {0}, {1} coins, {2}', S.level, formatNum(S.money), S.lastSeen ? new Date(S.lastSeen).toLocaleString(document.documentElement.lang || 'en', { dateStyle: 'medium', timeStyle: 'short' }) : '-');
+export const about = S => t('Level {0}, {1} coins, {2}', S.level, formatNum(S.money), S.lastSeen ? new Date(S.lastSeen).toLocaleString(document.documentElement.lang || 'en', { dateStyle: 'medium', timeStyle: 'short' }) : '-');
 
 export async function showBackup(ui, g) {
   g.save();

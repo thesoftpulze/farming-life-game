@@ -5,6 +5,7 @@ import { RigType, RigInstance } from '../engine/rig.js';
 import { icon } from '../ui/ui.js';
 import { t } from '../i18n.js';
 import { tutorialStep, nextTip, TUTORIAL_MISSIONS, BASKET, FINISHED } from './dadi.js';
+import { installWeather } from './weather.js';
 import { installTasks } from './tasks.js';
 import { installLife, visitState } from './life.js';
 import { PREV_KEY } from './backup.js';
@@ -67,7 +68,7 @@ export class Game {
     this.villagers = []; this.helpers = []; this.flyers = []; this.parts = []; this.pops = [];
     this.spawnT = 1; this.saveT = 0; this.rushT = 0; this.cashT = 1; this.puffs = [];
     this.season = season();
-    this.weather = { kind: 'clear', t: 60 + Math.random() * 60, amt: 0 };
+    this.weather = this.freshWeather();
     this.reveal = null;
     this.cam = { fov: 0.62, near: 0.5, far: 220, eye: [0, 20, 20], target: [this.player.x, 0, this.player.z] };
     this.buildStatic();
@@ -95,9 +96,9 @@ export class Game {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch {}
   }
   reset() { this.resetting = true; try { localStorage.removeItem(SAVE_KEY); } catch {} location.reload(); }
-  /** Replaces this farm with one from a backup; `prev` is a backup of the present farm. False = the device refused to store it. */
+  /** Replaces this farm with one from a backup (null = a new farm); `prev` is a backup of the present farm. False = the device refused to store it. */
   restore(S, prev) {
-    try { localStorage.setItem(PREV_KEY, prev); localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch { return false; }
+    try { localStorage.setItem(PREV_KEY, prev); if (S) localStorage.setItem(SAVE_KEY, JSON.stringify(S)); else localStorage.removeItem(SAVE_KEY); } catch { return false; }
     this.resetting = true; location.reload(); return true;
   }
   isOpen(id) { return !!this.S.unlocked[id]; }
@@ -109,7 +110,7 @@ export class Game {
   // the rhitu (season) we are in now: see seasons.js
   get rhitu() { return seasonAt(); }
   price(item) { return Math.round(ITEMS[item].price * (1 + this.up('price') * 0.1) * (favours(this.rhitu, item) ? 1 + SELL_BONUS : 1) * this.festBonus(item)); }
-  growMul(crop) { return 1 / ((1 + this.up('grow') * 0.1) * (this.weather.kind === 'rain' ? 1.5 : 1)) * (crop && favours(this.rhitu, crop) ? 1 - GROW_BONUS : 1); }
+  growMul(crop) { return 1 / (1 + this.up('grow') * 0.1) * (crop && favours(this.rhitu, crop) ? 1 - GROW_BONUS : 1); }
 
   makePlace(def) {
     const g = this, st = this.S.st[def.id] || {};
@@ -253,7 +254,7 @@ export class Game {
     for (let x = -46; x <= 70; x += 8) add('lamp', x, 11.9);
     this.lampPos = []; for (let x = -46; x <= 70; x += 8) this.lampPos.push(x);
     // seasonal decoration
-    if (this.season === 'winter') { add('xmas_tree', -16.5, 12.6); for (let i = 0; i < 26; i++) add('snow_pile', -30 + R() * 100, R() < 0.5 ? -16 - R() * 8 : 13 + R() * 6, R() * 6, 0.8 + R() * 0.8); }
+    if (this.season === 'winter') { add('xmas_tree', -16.5, 12.6); }
     if (this.season === 'autumn') for (let x = -18; x <= 66; x += 12) add('pumpkin_lantern', x + 2, 12.2, R() - 0.5);
     // fence that closes the east until the bridge is bought
     this.eastFence = []; for (let z = -14; z <= 11.5; z += 2) this.eastFence.push(mat4.compose(mat4.create(), 45, 0, z, Math.PI / 2));
@@ -441,7 +442,7 @@ export class Game {
           pl.t = 0; pl.bump = 1;
           const item = f.def.crop;
           this.fly(item, [pl.x, 0.3, pl.z], () => this.stackPos(p.rig, p.stack.length - 1), 0.3);
-          p.stack.push(item); S.stats.harvest++;
+          p.stack.push(item); S.stats.harvest++; this.stormPick(item);
           this.audio.play('pop', { n: p.stack.length });
           did = true;
         }
@@ -728,9 +729,9 @@ export class Game {
       if (p.pop < 1) continue;
       const d = p.def;
       if (d.kind === 'field') {
-        const grow = CROPS[d.crop].grow * this.growMul(d.crop);
+        const grow = CROPS[d.crop].grow * this.growMul(d.crop), step = dt * this.growSpeed();
         for (const q of p.plants) {
-          const was = q.t < grow; q.t += dt; q.bump = Math.max(0, q.bump - dt * 3);
+          const was = q.t < grow; q.t += step; q.bump = Math.max(0, q.bump - dt * 3);
           if (was && q.t >= grow && !this.S.lowGfx && Math.abs(q.x - this.player.x) < 25) this.parts.push({ sparkle: true, x: q.x, y: 0.9, z: q.z, life: 0.7, rx: Math.random() * 6 });
         }
       } else if (d.kind === 'pen' || d.kind === 'workshop') {
@@ -817,11 +818,7 @@ export class Game {
     // walking dust
     const puff = A.mesh('puff');
     for (const q of this.puffs) r.add(puff, mat4.compose(M, q.x, 0.1 + q.t * 0.4, q.z, 0, q.s * (0.5 + q.t)), [1, 1, 1, Math.max(0, 1 - q.t * 1.6)]);
-    // rain / snow
-    if (this.weather.amt > 0.02 && this.drops) {
-      const dm = this.weather.kind === 'snow' ? A.custom('snowflake', b => b.ico(0.07, 0xffffff, 0), { unlit: true }) : A.mesh('raindrop');
-      for (const q of this.drops) r.add(dm, mat4.compose(M, q.x, q.y, q.z, q.r, 1));
-    }
+    this.drawWeather();
     // places
     for (const p of this.places) {
       const d = p.def;
@@ -1090,39 +1087,25 @@ export class Game {
   updateWorld(dt) {
     for (const q of this.puffs) q.t += dt;
     this.puffs = this.puffs.filter(q => q.t < 0.65);
+    this.updateWeather(dt);
     const W = this.weather;
-    W.t -= dt;
-    if (W.t <= 0) {
-      if (W.kind === 'clear') { W.kind = this.season === 'winter' && Math.random() < 0.6 ? 'snow' : 'rain'; W.t = 35 + Math.random() * 20; this.ui.toast(t(W.kind === 'rain' ? 'Rain! Crops grow faster.' : 'Snow is falling!')); if (W.kind === 'rain') { this.ui.flash && this.ui.flash('rain'); if (Math.random() < 0.5) this.audio.play('thunder'); } }
-      else { W.kind = 'clear'; W.t = (120 + Math.random() * 120) / this.rhitu.rain; } // Borsha: rain twice as often
-    }
-    W.amt = damp(W.amt, W.kind === 'clear' ? 0 : 1, 1.2, dt);
-    // precipitation around the camera
-    if (!this.drops) this.drops = [];
-    const want = W.amt > 0.02 ? Math.round((this.S.lowGfx ? 60 : 160) * W.amt) : 0, c = this.cam.target;
-    while (this.drops.length < want) this.drops.push({ x: c[0] + (Math.random() - 0.5) * 34, y: Math.random() * 14, z: c[2] + (Math.random() - 0.5) * 26, r: Math.random() * 6 });
-    if (this.drops.length > want) this.drops.length = want;
-    const snow = W.kind === 'snow';
-    for (const q of this.drops) {
-      q.y -= dt * (snow ? 2 : 16); if (snow) { q.x += Math.sin(this.time + q.r) * dt * 0.6; q.r += dt; }
-      if (q.y < 0) { q.y = 12 + Math.random() * 3; q.x = c[0] + (Math.random() - 0.5) * 34; q.z = c[2] + (Math.random() - 0.5) * 26; }
-    }
     // light
     const L = this.r.light;
     if (!this.baseLight) this.baseLight = JSON.parse(JSON.stringify(L));
     const B = this.baseLight, f = this.dayFrac, R = this.rhitu;
     const s = Math.cos((f - 0.5) * Math.PI * 2);           // 1 noon, -1 midnight
     const night = clamp((0.15 - s) / 0.6, 0, 1) * 0.8, dusk = clamp(1 - Math.abs(s - 0.05) / 0.35, 0, 1) * (1 - night);
-    const dim = 1 - night * 0.55 - W.amt * 0.25;
+    const { rain, fog: mist, storm } = W.amt, glow = W.bolt * 0.5, dim = 1 - night * 0.55 - rain * 0.18 - storm * 0.42 * (1 - night) - mist * 0.15 + glow;
     const NIGHT = [0.16, 0.22, 0.38];
     const mixc = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
     L.sunColor = mixc(B.sunColor, [1.0, 0.62, 0.42], dusk * 0.7).map((v, i) => v * dim * (i === 2 ? 1 + night * 0.4 : 1));
-    L.sky = mixc(B.sky, [0.25, 0.32, 0.55], night).map((v, i) => v * (1 - W.amt * 0.1) * lerp(R.sky[i], 1, night));
-    L.ground = B.ground.map((v, i) => v * (1 - night * 0.4) * R.ground[i]);
-    const fog = mixc(mixc(B.fog, [0.6, 0.64, 0.66], W.amt * 0.6), NIGHT, night);
+    L.sky = mixc(B.sky, [0.25, 0.32, 0.55], night).map((v, i) => v * (1 - rain * 0.1 - storm * 0.3 * (1 - night) + glow) * lerp(R.sky[i], 1, night));
+    L.ground = B.ground.map((v, i) => v * (1 - night * 0.4) * (1 - storm * 0.3 * (1 - night) + glow) * R.ground[i]);
+    const fog = mixc(mixc(mixc(B.fog, [0.6, 0.64, 0.66], rain * 0.6), [0.4, 0.45, 0.5], storm * 0.5), [0.86, 0.89, 0.9], mist * 0.9).map((v, i) => lerp(v, NIGHT[i], night * (1 - mist * 0.3)));
+    L.fogNear = lerp(B.fogNear, 17, mist); L.fogFar = lerp(B.fogFar, 46, mist);
     L.fog = fog; L.clear = fog;
     this.ui.setVignette && this.ui.setVignette(night * 0.9);
-    if ((this._clockT = (this._clockT || 0) - dt) <= 0) { this._clockT = 1; this.ui.setClock && this.ui.setClock(f, W.kind); this.ui.setSeason && this.ui.setSeason(R, msLeft()); if (this._rhitu && this._rhitu !== R.id) { this.ui.toast(t('A new season: {0}! {1} grow faster and sell for more.', t(R.name + ' (' + R.en + ')'), R.crops.map(c => t(ITEMS[c].name)).join(', '))); this.audio.play('unlock'); } this._rhitu = R.id; this.audio.setAmbience && this.audio.setAmbience({ rain: W.kind === 'rain' ? W.amt : 0, night: night / 0.8 }); }
+    if ((this._clockT = (this._clockT || 0) - dt) <= 0) { this._clockT = 1; this.ui.setClock && this.ui.setClock(f, this.weatherSign()); this.ui.setSeason && this.ui.setSeason(R, msLeft()); if (this._rhitu && this._rhitu !== R.id) { this.ui.toast(t('A new season: {0}! {1} grow faster and sell for more.', t(R.name + ' (' + R.en + ')'), R.crops.map(c => t(ITEMS[c].name)).join(', '))); this.audio.play('unlock'); } this._rhitu = R.id; this.audio.setAmbience && this.audio.setAmbience({ rain, wind: storm, night: night / 0.8 }); }
   }
 
   // ----- daily reward -----
@@ -1181,4 +1164,4 @@ export class Game {
   }
 }
 
-installLife(Game); installTasks(Game);
+installLife(Game); installTasks(Game); installWeather(Game);

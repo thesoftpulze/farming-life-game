@@ -50,6 +50,9 @@ export const TIPS = [
   { id: 'basket', when: g => g.player.stack.length >= g.cap, text: 'Your hands are full! Put things on their stalls first.' },
   { id: 'upgrade', when: g => g.canAfford('cap') && !g.up('cap'), text: 'You have saved some coins! Tap Upgrades for a bigger basket.' },
   { id: 'rain', when: g => g.weather.kind === 'rain', text: 'Rain! Crops grow faster now, so keep picking.' },
+  { id: 'storm', when: g => g.weather.warn, text: 'Dark clouds! Pick what is ripe before the storm, and you earn extra.' },
+  { id: 'fruit', when: g => !!g.fruit, text: 'The storm is over. Run and pick up the fallen fruit before it is gone!' },
+  { id: 'fog', when: g => g.weather.kind === 'fog' && g.canFish(), text: 'Such fog! Go to the ghat now, the big rare fish like this weather.' },
   { id: 'backup', when: g => g.S.level >= 4 && !g.S.backupAt, text: 'Your farm is growing well! Open Settings and keep a backup, so it is never lost.' },
   { id: 'season', when: g => g.S.level >= 3, text: 'Every season has its own crops that pay more. Tap the season sign at the top right.' },
 ];

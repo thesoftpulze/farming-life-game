@@ -15,8 +15,8 @@ export const FISH = [
   { id: 'chitol', name: 'Chitol', w: 3, coins: 90, size: 1.1, c: ['#b8c4cc', '#f5f8fa', '#2b2b3a'], season: 'hemonto' },
   { id: 'ilish', name: 'Ilish', w: 2, coins: 140, size: 1, c: ['#a9c4d6', '#ffffff', '#5f86a0'], season: 'borsha' },
 ];
-export function pickFish(rand, season) {
-  const w = FISH.map(f => f.w * (f.season === season ? 2 : 1));
+export function pickFish(rand, season, misty = false) { // in fog the rare ones come up twice as often
+  const w = FISH.map(f => f.w * (f.season === season ? 2 : 1) * (misty && f.w <= 10 ? 2 : 1));
   let x = rand() * w.reduce((a, b) => a + b, 0), i = 0;
   while (i < FISH.length - 1 && x >= w[i]) { x -= w[i]; i++; }
   return FISH[i];
