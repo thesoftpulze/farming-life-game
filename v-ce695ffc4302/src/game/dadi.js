@@ -48,8 +48,13 @@ export const TIPS = [
   { id: 'fishing', when: g => g.canFish(), text: 'Babu left his rod at the pond. Stand on the bamboo ghat and catch some fish!' },
   { id: 'two', when: g => g.byId.patishapta_kitchen.pop >= 1, text: 'This kitchen needs two things. Look at the small pictures on the boards.' },
   { id: 'basket', when: g => g.player.stack.length >= g.cap, text: 'Your hands are full! Put things on their stalls first.' },
+  { id: 'ferry', when: g => g.byId.kheya.pop >= 1, text: 'Rafiq got his boat! Stand on the ghat at the river and he rows you across.' },
+  { id: 'tong', when: g => g.byId.tea_tong.pop >= 1 && g.byId.tea_tong.inp2 === 0, text: 'Milk tea needs milk. Take some from the cow barn and bring it over on the boat!' },
   { id: 'upgrade', when: g => g.canAfford('cap') && !g.up('cap'), text: 'You have saved some coins! Tap Upgrades for a bigger basket.' },
   { id: 'rain', when: g => g.weather.kind === 'rain', text: 'Rain! Crops grow faster now, so keep picking.' },
+  { id: 'storm', when: g => g.weather.warn, text: 'Dark clouds! Pick what is ripe before the storm, and you earn extra.' },
+  { id: 'fruit', when: g => !!g.fruit, text: 'The storm is over. Run and pick up the fallen fruit before it is gone!' },
+  { id: 'fog', when: g => g.weather.kind === 'fog' && g.canFish(), text: 'Such fog! Go to the ghat now, the big rare fish like this weather.' },
   { id: 'backup', when: g => g.S.level >= 4 && !g.S.backupAt, text: 'Your farm is growing well! Open Settings and keep a backup, so it is never lost.' },
   { id: 'season', when: g => g.S.level >= 3, text: 'Every season has its own crops that pay more. Tap the season sign at the top right.' },
 ];

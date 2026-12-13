@@ -5,6 +5,8 @@ import { RigType, RigInstance } from '../engine/rig.js';
 import { icon } from '../ui/ui.js';
 import { t } from '../i18n.js';
 import { tutorialStep, nextTip, TUTORIAL_MISSIONS, BASKET, FINISHED } from './dadi.js';
+import { installRiver, RIVER, EAST_EDGE, SHOPPERS_FROM, sideOf } from './river.js';
+import { installWeather } from './weather.js';
 import { installTasks } from './tasks.js';
 import { installLife, visitState } from './life.js';
 import { PREV_KEY } from './backup.js';
@@ -14,9 +16,9 @@ import { ITEMS, CROPS, PLACES, PLACE, FIELD, STALL_MAX, PALLET_MAX, UPGRADES, up
 
 const SAVE_KEY = 'farminglife3d_v1';
 const M = mat4.create();
-const NAMES = { cashier: 'Piggy bank', bridge: 'Bridge to the orchard', juice_press: 'Juice press', beehive: 'Beehives', fish_dock: 'Fishing dock', coop: 'Chicken coop', barn: 'Cow barn', shed: 'Sheep shed', mill: 'Mill', bakery: 'Bakery', dairy: 'Dairy', jam_kitchen: 'Jam kitchen', dhenki: 'Dhenki', pitha_kitchen: 'Pitha kitchen', date_palm: 'Date palms', patishapta_kitchen: 'Patishapta kitchen', chitoi_kitchen: 'Chitoi kitchen', helper_hut: 'Helper hut', truck: 'Market cart' };
+const NAMES = { cashier: 'Piggy bank', bridge: 'Bridge to the orchard', kheya: 'Boat across the river', amshotto_yard: 'Amshotto yard', tea_house: 'Tea house', tea_tong: 'Tea stall by the road', island_hut: 'Helper hut across the river', juice_press: 'Juice press', beehive: 'Beehives', fish_dock: 'Fishing dock', coop: 'Chicken coop', barn: 'Cow barn', shed: 'Sheep shed', mill: 'Mill', bakery: 'Bakery', dairy: 'Dairy', jam_kitchen: 'Jam kitchen', dhenki: 'Dhenki', pitha_kitchen: 'Pitha kitchen', date_palm: 'Date palms', patishapta_kitchen: 'Patishapta kitchen', chitoi_kitchen: 'Chitoi kitchen', helper_hut: 'Helper hut', truck: 'Market cart' };
 export const placeName = p => NAMES[p.id] ? t(NAMES[p.id]) : p.kind === 'field' ? t('{0} field', t(ITEMS[p.crop].name)) : p.kind === 'stall' ? t('{0} stall', t(ITEMS[p.item].name)) : p.id;
-const placeIcon = p => p.kind === 'field' ? p.crop : p.kind === 'stall' ? p.item : p.out || (p.kind === 'hut' ? 'worker' : p.kind === 'truck' ? 'truck' : p.kind === 'cashier' ? 'piggy' : p.kind === 'bridge' ? 'tree' : 'star');
+const placeIcon = p => p.kind === 'field' ? p.crop : p.kind === 'stall' ? p.item : p.out || (p.kind === 'hut' ? 'worker' : p.kind === 'truck' ? 'truck' : p.kind === 'cashier' ? 'piggy' : p.kind === 'bridge' ? 'tree' : p.kind === 'ferry' ? 'boat' : 'star');
 
 export const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
 export const season = () => { const m = new Date().getMonth(); return seasonAt().id === 'sheet' ? 'winter' : m >= 8 && m <= 10 ? 'autumn' : 'normal'; };
@@ -67,7 +69,7 @@ export class Game {
     this.villagers = []; this.helpers = []; this.flyers = []; this.parts = []; this.pops = [];
     this.spawnT = 1; this.saveT = 0; this.rushT = 0; this.cashT = 1; this.puffs = [];
     this.season = season();
-    this.weather = { kind: 'clear', t: 60 + Math.random() * 60, amt: 0 };
+    this.weather = this.freshWeather();
     this.reveal = null;
     this.cam = { fov: 0.62, near: 0.5, far: 220, eye: [0, 20, 20], target: [this.player.x, 0, this.player.z] };
     this.buildStatic();
@@ -90,7 +92,7 @@ export class Game {
   save() {
     if (this.resetting) return;
     const S = this.S;
-    S.px = this.player.x; S.pz = this.player.z; S.stack = this.player.stack.slice(); S.hstacks = this.helpers.map(h => h.stack.slice()); S.lastSeen = Date.now(); S.clock = this.dayFrac;
+    S.px = this.savedX(); S.pz = this.player.z; S.stack = this.player.stack.slice(); S.hstacks = this.helpers.map(h => h.stack.slice()); S.lastSeen = Date.now(); S.clock = this.dayFrac;
     for (const p of this.places) S.st[p.def.id] = p.saveState();
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch {}
   }
@@ -109,7 +111,7 @@ export class Game {
   // the rhitu (season) we are in now: see seasons.js
   get rhitu() { return seasonAt(); }
   price(item) { return Math.round(ITEMS[item].price * (1 + this.up('price') * 0.1) * (favours(this.rhitu, item) ? 1 + SELL_BONUS : 1) * this.festBonus(item)); }
-  growMul(crop) { return 1 / ((1 + this.up('grow') * 0.1) * (this.weather.kind === 'rain' ? 1.5 : 1)) * (crop && favours(this.rhitu, crop) ? 1 - GROW_BONUS : 1); }
+  growMul(crop) { return 1 / (1 + this.up('grow') * 0.1) * (crop && favours(this.rhitu, crop) ? 1 - GROW_BONUS : 1); }
 
   makePlace(def) {
     const g = this, st = this.S.st[def.id] || {};
@@ -153,7 +155,7 @@ export class Game {
     } else if (def.kind === 'cashier') {
       p.coins = st.coins || 0; p.coinAt = [x + 1.4, z + 0.9]; p.pad = [x, z + 1.4];
       p.block = [x - 0.6, z - 0.6, x + 0.6, z + 0.6];
-    } else if (def.kind === 'bridge') {
+    } else if (def.kind === 'bridge' || def.kind === 'ferry') {
       p.pad = def.pad;
     } else if (def.kind === 'truck') {
       p.order = st.order || null; p.away = 0; p.drop = [x + 0.6, z - 2.3]; p.pad = [x + 0.6, z - 2.3];
@@ -168,25 +170,30 @@ export class Game {
   buildStatic() {
     const A = this.A, R = rng(77);
     this.static = [];
-    const add = (id, x, z, ry = 0, s = 1, y = 0) => this.static.push({ mesh: A.mesh(id), small: /grass|flowers|mushroom|rock/.test(id), m: mat4.compose(mat4.create(), x, y, z, ry, s) });
+    const add = (id, x, z, ry = 0, s = 1, y = 0) => this.static.push({ mesh: A.mesh(id), small: /grass|flowers|mushroom|rock/.test(id), big: id === 'hill', m: mat4.compose(mat4.create(), x, y, z, ry, s) });
     // ground with gentle colour variation
     this.ground = A.custom('ground', b => {
-      const n = 90, size = 180, rnd = rng(5);
+      const n = 90, size = 180, nx = 135, wide = 270, rnd = rng(5); // reaches from x -90 to 180
       const cols = [];
-      for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
-        const x = (i / n - 0.5) * size, z = (j / n - 0.5) * size;
+      for (let j = 0; j <= n; j++) for (let i = 0; i <= nx; i++) {
+        const x = (i / nx) * wide - 90, z = (j / n - 0.5) * size;
         const k = 0.5 + 0.5 * Math.sin(x * 0.23 + Math.sin(z * 0.17) * 2) * Math.cos(z * 0.19 - x * 0.05);
         const c = [lerp(0x8f, 0x7a, k) / 255 * (0.97 + rnd() * 0.05), lerp(0xcf, 0xbf, k) / 255 * (0.97 + rnd() * 0.04), lerp(0x5a, 0x48, k) / 255];
         cols.push(b.v(x, 0, z, 0, 1, 0, c));
       }
-      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-        const a = cols[j * (n + 1) + i], c = cols[j * (n + 1) + i + 1], d = cols[(j + 1) * (n + 1) + i + 1], e = cols[(j + 1) * (n + 1) + i];
+      for (let j = 0; j < n; j++) for (let i = 0; i < nx; i++) {
+        const a = cols[j * (nx + 1) + i], c = cols[j * (nx + 1) + i + 1], d = cols[(j + 1) * (nx + 1) + i + 1], e = cols[(j + 1) * (nx + 1) + i];
         b.quad(a, e, d, c);
       }
       // road + paths (sand), slightly raised, soft edges via two layers
       const sand = 0xf0d59a, edge = 0xe2c27f;
-      b.push().t(13, 0.01, 9.6).box(150, 0.02, 3.6, edge).pop();
-      b.push().t(13, 0.025, 9.6).box(150, 0.02, 3.0, sand).pop();
+      b.push().t(8, 0.01, 9.6).box(140, 0.02, 3.6, edge).pop();
+      b.push().t(8, 0.025, 9.6).box(140, 0.02, 3.0, sand).pop();
+      // across the river: its road and two paths, and the sandy banks
+      b.push().t(124, 0.01, 9.6).box(52, 0.02, 3.6, edge).pop(); b.push().t(124, 0.025, 9.6).box(52, 0.02, 3.0, sand).pop();
+      for (const z of [2.6, -5.2]) { b.push().t(112.5, 0.02, z).box(29, 0.02, 1.6, edge).pop(); b.push().t(112.5, 0.03, z).box(29, 0.02, 1.2, sand).pop(); }
+      b.push().t(74, 0.02, 2.6).box(9, 0.02, 1.6, edge).pop(); b.push().t(74, 0.03, 2.6).box(9, 0.02, 1.2, sand).pop();
+      b.push().t(RIVER.mid, 0.035, 0).box(RIVER.x1 - RIVER.x0 + 1.6, 0.02, 180, 0xe8d39a).pop();
       b.push().t(59, 0.02, 2.6).box(22, 0.02, 1.6, edge).pop(); b.push().t(59, 0.03, 2.6).box(22, 0.02, 1.2, sand).pop();
       b.push().t(59, 0.02, -5.2).box(22, 0.02, 1.6, edge).pop(); b.push().t(59, 0.03, -5.2).box(22, 0.02, 1.2, sand).pop();
       // stream bed east of the first farm
@@ -198,7 +205,7 @@ export class Game {
       // pond
       b.push().t(-22, 0.02, -11).s(1, 1, 0.75).cyl(5.2, 5.2, 0.02, 0xe8d39a, 28).pop();
     }, { castShadow: false }, 0);
-    this.water = A.custom('water', b => { b.push().t(-22, 0.06, -11).s(1, 1, 0.75).cyl(4.5, 4.5, 0.04, 0x4cc3e0, 28).pop(); b.push().t(46.8, 0.05, -11.2).box(2.4, 0.04, 37.6, 0x4cc3e0).pop(); b.push().t(64, 0.05, -11).s(1, 1, 0.7).cyl(3.6, 3.6, 0.04, 0x4cc3e0, 24).pop(); }, { transparent: false, castShadow: false }, 0);
+    this.water = A.custom('water', b => { b.push().t(RIVER.mid, 0.06, 0).box(RIVER.x1 - RIVER.x0, 0.04, 180, 0x45b8d8).pop(); for (let i = 0; i < 46; i++) b.push().t(RIVER.x0 + 1.2 + (i * 7.3) % 15.6, 0.085, -44 + i * 1.5).box(0.9 + (i % 3) * 0.5, 0.01, 0.1, 0x8fdcf0).pop(); b.push().t(-22, 0.06, -11).s(1, 1, 0.75).cyl(4.5, 4.5, 0.04, 0x4cc3e0, 28).pop(); b.push().t(46.8, 0.05, -11.2).box(2.4, 0.04, 37.6, 0x4cc3e0).pop(); b.push().t(64, 0.05, -11).s(1, 1, 0.7).cyl(3.6, 3.6, 0.04, 0x4cc3e0, 24).pop(); }, { transparent: false, castShadow: false }, 0);
     this.soil = A.custom('soil', b => {
       b.push().t(0, 0.06, 0).box(3.7, 0.12, 3.7, 0x8a5c38, 0.08).pop();
       for (let r = -1; r <= 1; r++) b.push().t(0, 0.13, r * FIELD.gap).box(3.3, 0.06, 0.62, 0x9a6a43, 0.03).pop();
@@ -218,31 +225,32 @@ export class Game {
     this.shadowBlob = A.custom('blob', b => b.disc(0.4, 0x000000, 14), { unlit: true, transparent: true });
 
     // border trees & hills
-    for (let i = 0; i < 70; i++) {
-      const a = (i / 70) * Math.PI * 2;
+    for (let i = 0; i < 100; i++) {
+      const a = (i / 100) * Math.PI * 2;
       const rx = 62 + R() * 8, rz = 30 + R() * 6;
-      const x = 22 + Math.cos(a) * rx * (Math.cos(a) < 0 ? 1.27 : 1), z = -2 + Math.sin(a) * rz;
+      const x = 22 + Math.cos(a) * rx * (Math.cos(a) < 0 ? 1.27 : 1.85), z = -2 + Math.sin(a) * rz;
       const id = R() < 0.25 ? 'tree_pine' : R() < 0.5 ? 'tree_round2' : 'tree_round', ry = R() * 6, s = 0.9 + R() * 0.6;
-      if (x < 0 && z > 6 && z < 18) continue; // keep the road into the village free
+      if ((x < 0 || x > 100) && z > 6 && z < 18) continue; // keep the roads into the village free
+      if (x > RIVER.x0 - 2 && x < RIVER.x1 + 2) continue;
       add(id, x, z, ry, s);
     }
-    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; add('hill', 22 + Math.cos(a) * (Math.cos(a) < 0 ? 100 : 80), -2 + Math.sin(a) * 44, R() * 6, 1.2 + R() * 0.6); }
+    for (let i = 0; i < 22; i++) { const a = (i / 22) * Math.PI * 2, hx = 22 + Math.cos(a) * (Math.cos(a) < 0 ? 100 : 142); if (hx > RIVER.x0 - 9 && hx < RIVER.x1 + 9) continue; add('hill', hx, -2 + Math.sin(a) * 44, R() * 6, 1.2 + R() * 0.6); }
     // pond decor
     for (let i = 0; i < 6; i++) { const a = R() * 6.28; add('lily', -22 + Math.cos(a) * R() * 3.5, -11 + Math.sin(a) * R() * 2.4, R() * 6, 0.9, 0.08); }
     for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.28 + R(); add('cattail', -22 + Math.cos(a) * 5.1, -11 + Math.sin(a) * 3.8, R() * 6); }
     // scattered nature that avoids the play area rows
-    const busy = (x, z) => (z > 7 && z < 12) || (x > -53 && x < 72 && z > -15 && z < 7.5) || Math.abs(x - 46.8) < 2.5 || Math.hypot((x + 22) / 1.0, (z + 11) / 0.75) < 6 || (Math.abs(x - 1.5) < 4 && z > 11 && z < 20); // last one: the big wheel
+    const busy = (x, z) => (z > 7 && z < 12) || (x > RIVER.x0 - 1.5 && x < RIVER.x1 + 1.5) || (x > -53 && x < 128 && z > -15 && z < 7.5) || Math.abs(x - 46.8) < 2.5 || Math.hypot((x + 22) / 1.0, (z + 11) / 0.75) < 6 || (Math.abs(x - 1.5) < 4 && z > 11 && z < 20); // last one: the big wheel
     let placed = 0;
-    for (let i = 0; i < 1100 && placed < 290; i++) {
-      const x = -56 + R() * 138, z = -26 + R() * 46;
+    for (let i = 0; i < 1700 && placed < 400; i++) {
+      const x = -56 + R() * 198, z = -26 + R() * 46;
       if (busy(x, z)) continue;
       const k = R();
       add(k < 0.45 ? 'grass_tuft' : k < 0.6 ? 'flowers_a' : k < 0.72 ? 'flowers_b' : k < 0.8 ? 'flowers_c' : k < 0.88 ? 'bush' : k < 0.93 ? 'rock' : k < 0.96 ? 'bush_flower' : 'tree_round', x, z, R() * 6, 0.8 + R() * 0.5);
       placed++;
     }
     // grass tufts inside the farm between things
-    for (let i = 0; i < 190; i++) {
-      const x = -52 + R() * 122, z = -14 + R() * 21; if (Math.abs(x - 46.8) < 2.4 || Math.hypot(x + 22, (z + 11) / 0.75) < 5.6) continue;
+    for (let i = 0; i < 270; i++) {
+      const x = -52 + R() * 178, z = -14 + R() * 21; if ((x > RIVER.x0 - 2.5 && x < RIVER.x1 + 2.5) || Math.abs(x - 46.8) < 2.4 || Math.hypot(x + 22, (z + 11) / 0.75) < 5.6) continue;
       if (Math.abs(z - 2.6) < 1.2 || Math.abs(z + 5.2) < 1.2) continue;
       let ok = true;
       for (const p of PLACES) if (Math.abs(x - p.x) < 3.3 && Math.abs(z - p.z) < 4.5) { ok = false; break; }
@@ -251,15 +259,20 @@ export class Game {
     // gate, lamps along the road, mailbox
     add('gate', -54, 9.6, Math.PI / 2);
     for (let x = -46; x <= 70; x += 8) add('lamp', x, 11.9);
-    this.lampPos = []; for (let x = -46; x <= 70; x += 8) this.lampPos.push(x);
+    this.lampPos = []; for (let x = -46; x < 70; x += 8) this.lampPos.push(x); // each begins a string of flags to the next lamp
+    for (let x = 101; x <= 133; x += 8) { add('lamp', x, 11.9); if (x < 133) this.lampPos.push(x); }
+    // reeds and lilies along the river, the old tea garden and mango trees behind the farm
+    for (let i = 0; i < 34; i++) { const west = i % 2, z = -27 + i * 1.6 + R(); if (Math.abs(z - 2.6) > 2 && Math.abs(z - 9.6) > 2.4) add('cattail', west ? RIVER.x0 + R() * 0.5 : RIVER.x1 - R() * 0.5, z, R() * 6, 0.9 + R() * 0.3); if (i % 4 === 0) add('lily', west ? 81 + R() : 95 - R(), z + 1, R() * 6, 1, 0.1); }
+    for (let row = 0; row < 7; row++) for (let i = 0; i < 8; i++) add('crop_tea_leaf_2', 129.2 + row * 1.5, -14.5 + i * 2 + (row % 2) * 0.6, R() * 6, 1.25 + R() * 0.2);
+    for (const [x, z] of [[100.5, -13], [125, -14.5], [114.5, 13.5], [106, 14.5], [124, 14.2]]) add('crop_mango_2', x, z, R() * 6, 1.9 + R() * 0.3);
     // seasonal decoration
-    if (this.season === 'winter') { add('xmas_tree', -16.5, 12.6); for (let i = 0; i < 26; i++) add('snow_pile', -30 + R() * 100, R() < 0.5 ? -16 - R() * 8 : 13 + R() * 6, R() * 6, 0.8 + R() * 0.8); }
+    if (this.season === 'winter') { add('xmas_tree', -16.5, 12.6); }
     if (this.season === 'autumn') for (let x = -18; x <= 66; x += 12) add('pumpkin_lantern', x + 2, 12.2, R() - 0.5);
     // fence that closes the east until the bridge is bought
     this.eastFence = []; for (let z = -14; z <= 11.5; z += 2) this.eastFence.push(mat4.compose(mat4.create(), 45, 0, z, Math.PI / 2));
     add('mailbox', -14.8, 2.0, 0.3); add('signpost', -16, 7.6, 0.4); add('scarecrow', -9.6, 1.6, -0.3, 0.8);
     add('hay_bale', -15.6, -5, 0.4); add('hay_bale', -14.6, -5.4, 1.2); add('barrel', -18.8, 3.4); add('crate', -18, 3.8, 0.5);
-    add('well', 25, -14, 0.2); add('bench', -3, 12.3, 0); add('bench', 13, 12.3, 0);
+    add('well', 25, -14, 0.2); add('bench', -3, 12.3, 0); add('bench', 13, 12.3, 0); add('bench', 110, 12.4, 0);
     add('log', 27, 1.6, 0.8); add('stump', 30, -4); add('mushroom', 29, -3.4); add('tree_apple', -54.5, 1, 0.4); add('tree_apple', -54, -6.5, 1.9);
     // pen fences (static per pen, drawn only when open)
     for (const p of this.places) if (p.def.kind === 'pen') {
@@ -275,12 +288,14 @@ export class Game {
 
   // ----- helpers (farm boys) -----
   syncHelpers() {
-    const want = this.isOpen('helper_hut') ? 1 + this.up('helpers') : 0;
-    const hut = PLACE.helper_hut;
-    while (this.helpers.length < want) {
-      const r = new RigInstance(this.A.rig('helper'));
-      r.x = hut.x + 1; r.z = hut.z + 2; const hs = (this.S.hstacks || [])[this.helpers.length] || []; this.helpers.push({ rig: r, stack: hs.slice(), state: 'idle', wait: this.helpers.length * 0.7 });
+    // home helpers first, then those across the river (S.hstacks keeps that order)
+    const n = this.up('helpers'), want = [this.isOpen('helper_hut') ? 1 + n : 0, this.isOpen('island_hut') ? 1 + Math.floor(n / 2) : 0];
+    for (const side of [0, 1]) for (let have = this.helpers.filter(h => h.side === side).length; have < want[side]; have++) {
+      const hut = side ? PLACE.island_hut : PLACE.helper_hut, r = new RigInstance(this.A.rig('helper')), at = side ? this.helpers.length : have;
+      r.x = hut.x + 1; r.z = hut.z + 2; const hs = (this._hsUsed ? null : (this.S.hstacks || [])[at]) || [];
+      this.helpers.splice(at, 0, { rig: r, side, stack: hs.slice(), state: 'idle', wait: have * 0.7 });
     }
+    this._hsUsed = true;
   }
   get helperCap() { return 4 + this.up('hcap') * 2; }
 
@@ -366,6 +381,7 @@ export class Game {
 
   // ----- player -----
   updatePlayer(dt, move) {
+    if (this.updateRide(dt)) return;
     const p = this.player;
     const sp = this.speed * (this.bootT > 0 ? 1.5 : 1);
     if (this.reveal) move = { x: 0, y: 0 };
@@ -374,7 +390,7 @@ export class Game {
     let nx = p.x + p.vx * dt, nz = p.z + p.vz * dt;
     [nx, nz] = this.collide(nx, nz, 0.35);
     const east = this.isOpen('bridge');
-    nx = clamp(nx, -52, east ? 72 : 44.4); nz = clamp(nz, -15, 11.5);
+    nx = sideOf(p.x) ? clamp(nx, RIVER.x1 + 1, EAST_EDGE) : clamp(nx, -52, east ? RIVER.x0 - 1 : 44.4); nz = clamp(nz, -15, 11.5);
     if (east && nz < 8 && Math.abs(nz - 2.6) > 1.1 && Math.abs(nx - 46.8) < 1.6) nx = p.x < 46.8 ? 45.2 : 48.4; // stream, cross on the bridge
     p.x = nx; p.z = nz;
     const v = Math.hypot(p.vx, p.vz);
@@ -410,7 +426,7 @@ export class Game {
   }
 
   interact(dt) {
-    if (this.visit) return; // look, do not take
+    if (this.visit || this.ride) return; // look, do not take
     const p = this.player, S = this.S;
     p.tick -= dt;
     const near = (pt, r) => pt && Math.hypot(p.x - pt[0], p.z - pt[1]) < r;
@@ -441,7 +457,7 @@ export class Game {
           pl.t = 0; pl.bump = 1;
           const item = f.def.crop;
           this.fly(item, [pl.x, 0.3, pl.z], () => this.stackPos(p.rig, p.stack.length - 1), 0.3);
-          p.stack.push(item); S.stats.harvest++;
+          p.stack.push(item); S.stats.harvest++; this.stormPick(item);
           this.audio.play('pop', { n: p.stack.length });
           did = true;
         }
@@ -531,8 +547,8 @@ export class Game {
     pl.pop = 0.001;
     this.audio.play('unlock');
     this.burst(pl.def.x, 1.2, pl.def.z, 40);
-    const fx = pl.def.kind === 'bridge' ? 54 : pl.def.x, fz = pl.def.kind === 'bridge' ? 0 : pl.def.z;
-    if (Math.hypot(fx - this.player.x, fz - this.player.z) > 4 || pl.def.kind === 'bridge') { this.reveal = { x: fx, z: fz, t: 0, dur: pl.def.kind === 'bridge' ? 3 : 2.2 }; this.audio.play('whoosh_cam'); }
+    const far = pl.def.kind === 'bridge' || pl.def.kind === 'ferry', fx = far ? (pl.def.kind === 'ferry' ? 104 : 54) : pl.def.x, fz = far ? 0 : pl.def.z;
+    if (Math.hypot(fx - this.player.x, fz - this.player.z) > 4 || far) { this.reveal = { x: fx, z: fz, t: 0, dur: far ? 3.4 : 2.2 }; this.audio.play('whoosh_cam'); }
     this.ui.flash && this.ui.flash('unlock');
     this.addXp(10 + Math.round(Math.sqrt(pl.def.cost) * 2));
     this.ui.toast(t('{0} unlocked!', placeName(pl.def)));
@@ -577,11 +593,11 @@ export class Game {
     const s = stalls[0], learning = !this.S.dadi.done;
     if (learning && !s.stock) return; // tutorial: nobody queues (and leaves sad) before there is something to buy
     const rig = new RigInstance(this.A.rig(VILLAGERS[Math.floor(Math.random() * VILLAGERS.length)]));
-    const fromLeft = learning || Math.random() < 0.6;
-    rig.x = learning ? -24 : fromLeft ? this.westEdge : 76; // farther out only when the player could see them appear; tutorial: start just off screen, so the first sale comes quickly
+    const isle = sideOf(s.def.x) === 1, fromLeft = !isle && (learning || Math.random() < 0.6), east = isle ? SHOPPERS_FROM : 77;
+    rig.x = learning ? -24 : fromLeft ? this.westEdge : east; // farther out only when the player could see them appear; tutorial: start just off screen, so the first sale comes quickly
     rig.z = 9.2 + Math.random() * 0.8; rig.rot = fromLeft ? Math.PI / 2 : -Math.PI / 2;
     const lvl = this.S.level;
-    const v = { waited: 0, rig, stall: s, want: 1 + Math.floor(Math.random() * Math.min(4, 1 + lvl / 3)), got: 0, state: 'walk', wait: 0, t: 0, exitX: fromLeft ? 76 : -60, speed: 2.3 + Math.random() * 0.6 };
+    const v = { waited: 0, rig, stall: s, want: 1 + Math.floor(Math.random() * Math.min(4, 1 + lvl / 3)), got: 0, state: 'walk', wait: 0, t: 0, exitX: isle ? east : fromLeft ? 77 : -60, speed: 2.3 + Math.random() * 0.6 };
     v.path = [[s.def.x + (fromLeft ? -0.4 : 0.4), rig.z]];
     s.queue.push(v);
     this.villagers.push(v);
@@ -653,7 +669,7 @@ export class Game {
   // ----- helpers AI: take from where items are, bring where they are needed -----
   findJob(h) {
     const jobs = [];
-    const open = this.places.filter(p => p.pop >= 1);
+    const open = this.places.filter(p => p.pop >= 1 && sideOf(p.def.x) === h.side);
     const sinks = [];
     for (const p of open) {
       if (p.def.kind === 'stall' && p.stock < 6) sinks.push({ p, item: p.def.item, at: p.drop, need: this.stallMax - p.stock, prio: 6 - p.stock + p.queue.length * 2 });
@@ -674,13 +690,12 @@ export class Game {
     return jobs.find(j => !this.helpers.some(o => o !== h && o.job && o.job.sink.p === j.sink.p && o.job.sink.item === j.sink.item)) || null;
   }
   updateHelpers(dt) {
-    const hut = PLACE.helper_hut;
     for (const h of this.helpers) {
-      const r = h.rig;
+      const r = h.rig, hut = h.side ? PLACE.island_hut : PLACE.helper_hut;
       h.wait -= dt;
       if (h.state === 'idle') {
         if (h.wait <= 0) { h.job = this.findJob(h); h.wait = 0.8; if (h.job) h.state = 'toSrc'; }
-        if (!h.job) this.reach(h, [hut.x + (this.helpers.indexOf(h) - 1) * 0.8, hut.z + 2.2], dt, 2.2);
+        if (!h.job) this.reach(h, [hut.x + (this.helpers.filter(o => o.side === h.side).indexOf(h) - 1) * 0.8, hut.z + 2.2], dt, 2.2);
       } else if (h.state === 'toSrc') {
         const src = h.job.src;
         let pt;
@@ -728,9 +743,9 @@ export class Game {
       if (p.pop < 1) continue;
       const d = p.def;
       if (d.kind === 'field') {
-        const grow = CROPS[d.crop].grow * this.growMul(d.crop);
+        const grow = CROPS[d.crop].grow * this.growMul(d.crop), step = dt * this.growSpeed();
         for (const q of p.plants) {
-          const was = q.t < grow; q.t += dt; q.bump = Math.max(0, q.bump - dt * 3);
+          const was = q.t < grow; q.t += step; q.bump = Math.max(0, q.bump - dt * 3);
           if (was && q.t >= grow && !this.S.lowGfx && Math.abs(q.x - this.player.x) < 25) this.parts.push({ sparkle: true, x: q.x, y: 0.9, z: q.z, life: 0.7, rx: Math.random() * 6 });
         }
       } else if (d.kind === 'pen' || d.kind === 'workshop') {
@@ -810,21 +825,19 @@ export class Game {
     r.add(this.ground, mat4.identity(M));
     r.add(this.water, mat4.identity(M), [1, 1, 1, 1], [0.05 + Math.sin(t * 2) * 0.03, 0, 0, 0]);
     const low = this.S.lowGfx;
-    for (const s of this.static) if (!low || !s.small) r.add(s.mesh, s.m);
+    const cx = this.cam.target[0], seen = x => Math.abs(x - cx) < 62; // the map is long: skip what the fog hides anyway
+    for (const s of this.static) if ((!low || !s.small) && (s.big || seen(s.m[12]))) r.add(s.mesh, s.m);
+    if (seen(RIVER.mid)) this.drawRiver(dt);
     if (!this.isOpen('bridge')) { const fm = A.mesh('fence_x'); for (const m of this.eastFence) r.add(fm, m); }
     for (let i = 0; i < this.S.decos.length && i < DECO_SLOTS.length; i++) { const [x, z] = DECO_SLOTS[i]; r.add(A.mesh(this.S.decos[i]), mat4.compose(M, x, 0, z, 0)); }
     this.drawLife();
     // walking dust
     const puff = A.mesh('puff');
     for (const q of this.puffs) r.add(puff, mat4.compose(M, q.x, 0.1 + q.t * 0.4, q.z, 0, q.s * (0.5 + q.t)), [1, 1, 1, Math.max(0, 1 - q.t * 1.6)]);
-    // rain / snow
-    if (this.weather.amt > 0.02 && this.drops) {
-      const dm = this.weather.kind === 'snow' ? A.custom('snowflake', b => b.ico(0.07, 0xffffff, 0), { unlit: true }) : A.mesh('raindrop');
-      for (const q of this.drops) r.add(dm, mat4.compose(M, q.x, q.y, q.z, q.r, 1));
-    }
+    this.drawWeather();
     // places
     for (const p of this.places) {
-      const d = p.def;
+      const d = p.def; if (!seen(d.x)) continue;
       if (p.pop > 0) {
         const k = p.pop < 1 ? easeOutBack(p.pop) : 1;
         if (d.kind === 'field') {
@@ -918,7 +931,7 @@ export class Game {
       else r.add(this.confetti, mat4.compose(M, q.x, q.y, q.z, q.rx, 1, 1, 1, q.rz, q.rx * 0.7), [q.c[0], q.c[1], q.c[2], 1]);
     }
     // guide arrow to mission target
-    const tgt = this.missionTarget();
+    const tgt = this.ride ? null : this.viaFerry(this.missionTarget());
     if (tgt && Math.hypot(tgt[0] - this.player.x, tgt[1] - this.player.z) > 2.8) {
       const bob = Math.sin(t * 5) * 0.25;
       r.add(this.arrow, mat4.compose(M, tgt[0], 2.4 + bob, tgt[1], t * 2));
@@ -1090,39 +1103,25 @@ export class Game {
   updateWorld(dt) {
     for (const q of this.puffs) q.t += dt;
     this.puffs = this.puffs.filter(q => q.t < 0.65);
+    this.updateWeather(dt);
     const W = this.weather;
-    W.t -= dt;
-    if (W.t <= 0) {
-      if (W.kind === 'clear') { W.kind = this.season === 'winter' && Math.random() < 0.6 ? 'snow' : 'rain'; W.t = 35 + Math.random() * 20; this.ui.toast(t(W.kind === 'rain' ? 'Rain! Crops grow faster.' : 'Snow is falling!')); if (W.kind === 'rain') { this.ui.flash && this.ui.flash('rain'); if (Math.random() < 0.5) this.audio.play('thunder'); } }
-      else { W.kind = 'clear'; W.t = (120 + Math.random() * 120) / this.rhitu.rain; } // Borsha: rain twice as often
-    }
-    W.amt = damp(W.amt, W.kind === 'clear' ? 0 : 1, 1.2, dt);
-    // precipitation around the camera
-    if (!this.drops) this.drops = [];
-    const want = W.amt > 0.02 ? Math.round((this.S.lowGfx ? 60 : 160) * W.amt) : 0, c = this.cam.target;
-    while (this.drops.length < want) this.drops.push({ x: c[0] + (Math.random() - 0.5) * 34, y: Math.random() * 14, z: c[2] + (Math.random() - 0.5) * 26, r: Math.random() * 6 });
-    if (this.drops.length > want) this.drops.length = want;
-    const snow = W.kind === 'snow';
-    for (const q of this.drops) {
-      q.y -= dt * (snow ? 2 : 16); if (snow) { q.x += Math.sin(this.time + q.r) * dt * 0.6; q.r += dt; }
-      if (q.y < 0) { q.y = 12 + Math.random() * 3; q.x = c[0] + (Math.random() - 0.5) * 34; q.z = c[2] + (Math.random() - 0.5) * 26; }
-    }
     // light
     const L = this.r.light;
     if (!this.baseLight) this.baseLight = JSON.parse(JSON.stringify(L));
     const B = this.baseLight, f = this.dayFrac, R = this.rhitu;
     const s = Math.cos((f - 0.5) * Math.PI * 2);           // 1 noon, -1 midnight
     const night = clamp((0.15 - s) / 0.6, 0, 1) * 0.8, dusk = clamp(1 - Math.abs(s - 0.05) / 0.35, 0, 1) * (1 - night);
-    const dim = 1 - night * 0.55 - W.amt * 0.25;
+    const { rain, fog: mist, storm } = W.amt, glow = W.bolt * 0.5, dim = 1 - night * 0.55 - rain * 0.18 - storm * 0.42 * (1 - night) - mist * 0.15 + glow;
     const NIGHT = [0.16, 0.22, 0.38];
     const mixc = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
     L.sunColor = mixc(B.sunColor, [1.0, 0.62, 0.42], dusk * 0.7).map((v, i) => v * dim * (i === 2 ? 1 + night * 0.4 : 1));
-    L.sky = mixc(B.sky, [0.25, 0.32, 0.55], night).map((v, i) => v * (1 - W.amt * 0.1) * lerp(R.sky[i], 1, night));
-    L.ground = B.ground.map((v, i) => v * (1 - night * 0.4) * R.ground[i]);
-    const fog = mixc(mixc(B.fog, [0.6, 0.64, 0.66], W.amt * 0.6), NIGHT, night);
+    L.sky = mixc(B.sky, [0.25, 0.32, 0.55], night).map((v, i) => v * (1 - rain * 0.1 - storm * 0.3 * (1 - night) + glow) * lerp(R.sky[i], 1, night));
+    L.ground = B.ground.map((v, i) => v * (1 - night * 0.4) * (1 - storm * 0.3 * (1 - night) + glow) * R.ground[i]);
+    const fog = mixc(mixc(mixc(B.fog, [0.6, 0.64, 0.66], rain * 0.6), [0.4, 0.45, 0.5], storm * 0.5), [0.86, 0.89, 0.9], mist * 0.9).map((v, i) => lerp(v, NIGHT[i], night * (1 - mist * 0.3)));
+    L.fogNear = lerp(B.fogNear, 17, mist); L.fogFar = lerp(B.fogFar, 46, mist);
     L.fog = fog; L.clear = fog;
     this.ui.setVignette && this.ui.setVignette(night * 0.9);
-    if ((this._clockT = (this._clockT || 0) - dt) <= 0) { this._clockT = 1; this.ui.setClock && this.ui.setClock(f, W.kind); this.ui.setSeason && this.ui.setSeason(R, msLeft()); if (this._rhitu && this._rhitu !== R.id) { this.ui.toast(t('A new season: {0}! {1} grow faster and sell for more.', t(R.name + ' (' + R.en + ')'), R.crops.map(c => t(ITEMS[c].name)).join(', '))); this.audio.play('unlock'); } this._rhitu = R.id; this.audio.setAmbience && this.audio.setAmbience({ rain: W.kind === 'rain' ? W.amt : 0, night: night / 0.8 }); }
+    if ((this._clockT = (this._clockT || 0) - dt) <= 0) { this._clockT = 1; this.ui.setClock && this.ui.setClock(f, this.weatherSign()); this.ui.setSeason && this.ui.setSeason(R, msLeft()); if (this._rhitu && this._rhitu !== R.id) { this.ui.toast(t('A new season: {0}! {1} grow faster and sell for more.', t(R.name + ' (' + R.en + ')'), R.crops.map(c => t(ITEMS[c].name)).join(', '))); this.audio.play('unlock'); } this._rhitu = R.id; this.audio.setAmbience && this.audio.setAmbience({ rain, wind: storm, night: night / 0.8 }); }
   }
 
   // ----- daily reward -----
@@ -1181,4 +1180,4 @@ export class Game {
   }
 }
 
-installLife(Game); installTasks(Game);
+installLife(Game); installTasks(Game); installWeather(Game); installRiver(Game);

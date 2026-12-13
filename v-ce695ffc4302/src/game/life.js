@@ -128,7 +128,7 @@ const methods = {
   bait() { const L = this.S.life, now = Date.now(); Object.assign(L, growBait(L.bait, Math.min(L.baitAt, now), now)); return L.bait; },
   useBait() { if (this.bait() <= 0) return false; this.S.life.bait--; this.save(); return true; },
   landFish(rand = Math.random) {
-    const S = this.S, f = pickFish(rand, this.rhitu.id), v = fishCoins(f, S.level);
+    const S = this.S, f = pickFish(rand, this.rhitu.id, this.misty()), v = fishCoins(f, S.level);
     S.money += v; S.stats.earned = (S.stats.earned || 0) + v; S.life.fishN++; this.addXp(4); this.festPoints(FISH_POINTS);
     const isNew = this.discover('fish', f.id, f.name); this.audio.play('splash'); this.save();
     return { fish: f, coins: v, isNew };

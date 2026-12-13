@@ -40,6 +40,12 @@ export const ICONS = {
   check: `<path d="M14 34l12 12 24-26" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`,
   arrow: `<path d="M32 58V24M18 34l14-18 14 18" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 58V24M18 34l14-18 14 18" fill="none" stroke="#3fb8af" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`,
   truck: `<path d="M8 30c0-20 34-20 34 0z" fill="#e6c47e" ${s()}/><rect x="6" y="30" width="38" height="8" rx="2" fill="#b07a45" ${s()}/><path d="M44 34h16" ${s()}/><circle cx="25" cy="44" r="12" fill="#f0d59a" ${s()}/><path d="M25 32v24M13 44h24M17 36l16 16M33 36l-16 16" ${s(2)}/><circle cx="25" cy="44" r="3" fill="#5a3e2b"/>`,
+  mango: `<path d="M34 14C50 14 58 28 54 42c-4 12-18 18-30 14C10 52 6 38 14 28c5-7 12-14 20-14z" fill="#f7b733" ${s()}/><path d="M36 20c10 1 14 10 12 18" fill="none" stroke="#f08a3c" stroke-width="6" stroke-linecap="round"/><path d="M34 14c0-4 1-6 3-9" fill="none" ${s(4)}/><path d="M37 9c6-6 14-4 14-4s-3 8-14 4z" fill="#5fbf4a" ${s(2.5)}/>`,
+  amshotto: `<path d="M8 44l24 12 24-12-24-11z" fill="#c96a1a" ${s()}/><path d="M8 34l24 12 24-12-24-11z" fill="#e08a24" ${s()}/><path d="M8 24l24 12 24-12L32 13z" fill="#f5a83a" ${s()}/><path d="M22 18l22 11" stroke="#fff3d6" stroke-width="4"/>`,
+  tea_leaf: `<path d="M32 58V30" ${s(4)} fill="none"/><path d="M32 36C20 38 8 30 8 16c14-1 24 6 24 20z" fill="#4c9a3a" ${s()}/><path d="M32 36c12 2 24-6 24-20-14-1-24 6-24 20z" fill="#67b548" ${s()}/><path d="M32 30c-6-8-5-18 0-25 5 7 6 17 0 25z" fill="#a5d860" ${s()}/>`,
+  tea: `<path d="M12 26h32v14c0 10-6 16-16 16S12 50 12 40z" fill="#fff" ${s()}/><path d="M44 30h5a7 7 0 0 1 0 14h-6" fill="none" ${s()}/><ellipse cx="28" cy="27" rx="16" ry="5" fill="#a8491c" ${s(2.5)}/><path d="M22 18q-4-5 0-10M34 18q-4-5 0-10" fill="none" stroke="#b9a58a" stroke-width="3.500" stroke-linecap="round"/>`,
+  dudh_cha: `<path d="M14 24h36l-6 32H20z" fill="#b8643c" ${s()}/><path d="M17 40h30" stroke="#d98a5c" stroke-width="3"/><ellipse cx="32" cy="24" rx="18" ry="6" fill="#e6b583" ${s()}/><path d="M26 15q-4-5 0-10M38 15q-4-5 0-10" fill="none" stroke="#b9a58a" stroke-width="3.500" stroke-linecap="round"/>`,
+  boat: `<path d="M4 36q28 10 56 0-4 18-16 18H20Q8 54 4 36z" fill="#7a4e35" ${s()}/><path d="M18 39c0-22 24-22 24 0z" fill="#e0b55c" ${s()}/><path d="M50 8L44 46" ${s(3.5)}/><path d="M4 60q7-5 14 0t14 0 14 0 14 0" fill="none" stroke="#4cc3e0" stroke-width="4" stroke-linecap="round"/>`,
   apple: `<circle cx="24" cy="38" r="16" fill="#ff5b4a" ${s()}/><circle cx="40" cy="38" r="16" fill="#ff5b4a" ${s()}/><path d="M24 38a16 16 0 0 0 16 0" fill="#ff5b4a"/><path d="M32 24c0-6 2-10 4-14" ${s(4)} fill="none"/><path d="M36 16c6-6 14-4 14-4s-2 8-12 8z" fill="#5fbf4a" ${s(2.5)}/><ellipse cx="20" cy="32" rx="3" ry="5" fill="#fff" opacity=".5"/>`,
   juice: `<path d="M18 18h28l-4 38H22z" fill="#fff" ${s()}/><path d="M20 30h24l-3 24H23z" fill="#ff9a2e"/><path d="M18 18h28l-4 38H22z" fill="none" ${s()}/><path d="M36 18l6-12" ${s(4)}/><circle cx="46" cy="20" r="7" fill="#ffd84a" ${s(2.5)}/>`,
   honey: `<path d="M16 24h32v26a8 8 0 0 1-8 8H24a8 8 0 0 1-8-8z" fill="#ffb627" ${s()}/><rect x="14" y="14" width="36" height="10" rx="4" fill="#c98a4b" ${s()}/><path d="M20 24c0 6 4 6 4 10s4 4 4 0v-6c0-2 4-2 4 0v4c0 3 4 3 4 0v-8" fill="#ffd84a" ${s(2)}/>`,
@@ -52,7 +58,9 @@ export const ICONS = {
   sun: `<g ${s(4)}><path d="M32 4v8M32 52v8M4 32h8M52 32h8M12 12l6 6M46 46l6 6M12 52l6-6M46 18l6-6"/></g><circle cx="32" cy="32" r="14" fill="#ffd84a" ${s()}/>`,
   moon: `<path d="M40 8a24 24 0 1 0 16 34A20 20 0 0 1 40 8z" fill="#ffe9a0" ${s()}/><circle cx="26" cy="36" r="3" fill="#e0c46a"/><circle cx="34" cy="46" r="2" fill="#e0c46a"/>`,
   rain: `<path d="M16 38a10 10 0 0 1 2-20 14 14 0 0 1 26-2 10 10 0 0 1 4 22z" fill="#fff" ${s()}/><path d="M22 46l-3 8M32 46l-3 8M42 46l-3 8" stroke="#4a9fff" stroke-width="4" stroke-linecap="round"/>`,
-  snow: `<path d="M16 36a10 10 0 0 1 2-20 14 14 0 0 1 26-2 10 10 0 0 1 4 22z" fill="#fff" ${s()}/><g fill="#9fd0ff" ${s(1.5)}><circle cx="20" cy="48" r="4"/><circle cx="32" cy="54" r="4"/><circle cx="44" cy="48" r="4"/></g>`,
+  fog: `<path d="M18 30a10 10 0 0 1 2-18 13 13 0 0 1 24-2 10 10 0 0 1 4 20z" fill="#fff" ${s()}/><path d="M10 40h38M18 49h38M12 58h30" fill="none" stroke="#8fa9b5" stroke-width="5" stroke-linecap="round"/>`,
+  storm: `<path d="M16 36a10 10 0 0 1 2-20 14 14 0 0 1 26-2 10 10 0 0 1 4 22z" fill="#8d9bb0" ${s()}/><path d="M34 30l-12 16h9l-4 14 14-18h-9l6-12z" fill="#ffd84a" ${s(2.5)}/>`,
+  fruit: `<ellipse cx="32" cy="38" rx="19" ry="17" fill="#f5b53a" ${s()}/><path d="M32 21V12" ${s()}/><path d="M33 14q12-8 18 0-10 8-18 0z" fill="#6cc551" ${s(2.5)}/>`,
   leaf: `<path d="M10 54C8 30 24 10 54 10c0 30-20 46-44 44z" fill="#7fcf5b" ${s()}/><path d="M12 52C24 40 34 30 46 18" fill="none" ${s(2.5)}/>`,
   paint: `<path d="M32 8C16 8 6 20 6 32s10 24 22 24c4 0 6-2 6-5 0-4-4-5-4-9s3-6 8-6h6c8 0 12-6 12-12C56 14 46 8 32 8z" fill="#f2d3a8" ${s()}/><circle cx="20" cy="26" r="5" fill="#ff5b6e"/><circle cx="32" cy="18" r="5" fill="#ffc93c"/><circle cx="44" cy="24" r="5" fill="#3fb8af"/><circle cx="18" cy="40" r="5" fill="#c77dff"/>`,
   flag: `<path d="M14 58V8" ${s(4)}/><path d="M16 10c10-4 16 4 26 0 4-2 8-2 12 0v24c-4-2-8-2-12 0-10 4-16-4-26 0z" fill="#3fb8af" ${s()}/><circle cx="32" cy="22" r="5" fill="#ff5b6e"/>`,
@@ -145,7 +153,8 @@ export class UI {
     this.labels = new Labels(this.lblLayer);
     const tr = el('div', 'hud-tr'); rootEl.appendChild(tr);
     this.money = new Counter(tr, 'coin'); this.gems = new Counter(tr, 'gem');
-    this.clock = el('div', 'clock'); rootEl.appendChild(this.clock); this.setClock(0.5, '');
+    this.clock = el('button', 'clock'); rootEl.appendChild(this.clock); this.setClock(0.5, {});
+    this.clock.onclick = () => this._weatherText && this.toast(this._weatherText);
     this.seasonChip = el('button', 'season-chip'); rootEl.appendChild(this.seasonChip);
     this.seasonChip.onclick = () => this._season && this.toast(this._seasonInfo());
     const tl = el('div', 'hud-tl'); rootEl.appendChild(tl);
@@ -377,11 +386,13 @@ export class UI {
     body.innerHTML = this._shopHtml(list); body.scrollTop = st;
     body.querySelectorAll('.buy[data-i]').forEach(b => b.onclick = () => { const u = list[+b.dataset.i]; if (u.canAfford && u.onBuy) u.onBuy(); });
   }
-  setClock(dayFrac, weather) {
+  // Day or night, the weather now (or faded: coming soon) and fruit left to find. Tap it for a sentence.
+  setClock(dayFrac, w) {
+    this._weatherText = w.text;
     const night = dayFrac < 0.22 || dayFrac > 0.78;
-    const sig = night + '|' + weather;
+    const sig = [night, w.kind, w.soon, w.fruit].join('|');
     if (this._clockSig === sig) return; this._clockSig = sig;
-    this.clock.innerHTML = icon(night ? 'moon' : 'sun', 24) + (weather === 'rain' || weather === 'snow' ? icon(weather, 24) : '');
+    this.clock.innerHTML = icon(night ? 'moon' : 'sun', 24) + (w.kind ? icon(w.kind, 24) : w.soon ? `<span class="soon">${icon(w.soon, 24)}</span>` : '') + (w.fruit ? icon('fruit', 24) + `<b>${w.fruit}</b>` : '');
     this.clock.classList.toggle('night', night);
   }
   // Screen y for a label at (x, y), moved just below the mission box if it would sit behind it.

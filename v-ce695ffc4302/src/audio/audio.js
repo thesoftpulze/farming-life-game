@@ -85,10 +85,12 @@ export class Audio {
     if (this.ctx) this.musLP.frequency.setTargetAtTime(THEMES[name].lp, this.ctx.currentTime, 1);
   }
 
-  setAmbience({ rain, night } = {}) {
+  setAmbience({ rain, night, wind } = {}) {
     const cl = v => Math.max(0, Math.min(1, +v || 0));
     if (rain !== undefined) this._amb.rain = cl(rain);
     if (night !== undefined) this._amb.night = cl(night);
+    if (wind !== undefined) this._amb.wind = cl(wind);
+    if (this.ctx && this._windG) this._windG.gain.setTargetAtTime((this._amb.wind || 0) * 0.3, this.ctx.currentTime, 1.2);
     if (this.ctx && this._rainG) this._rainG.gain.setTargetAtTime(this._amb.rain * 0.22, this.ctx.currentTime, 0.8);
   }
 
@@ -201,7 +203,11 @@ export class Audio {
     const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 400;
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200;
     this._rainG = c.createGain(); this._rainG.gain.value = 0;
-    s.connect(hp); hp.connect(lp); lp.connect(this._rainG); this._rainG.connect(this.amb); s.start();
+    s.connect(hp); hp.connect(lp); lp.connect(this._rainG); this._rainG.connect(this.amb);
+    // wind: the same noise through a low filter that slowly sways
+    const wf = c.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 320; wf.Q.value = 1.2;
+    const sway = c.createOscillator(), depth = c.createGain(); sway.frequency.value = 0.17; depth.gain.value = 140; sway.connect(depth); depth.connect(wf.frequency); sway.start();
+    this._windG = c.createGain(); this._windG.gain.value = 0; s.connect(wf); wf.connect(this._windG); this._windG.connect(this.amb); s.start();
     this.setAmbience({});
     this._ambTimer = setInterval(() => this._ambTick(), 200);
   }

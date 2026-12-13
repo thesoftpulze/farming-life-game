@@ -10,8 +10,8 @@ export const GROW_BONUS = 0.1; // ...and grow 10% faster
 // from: [month 1-12, day] the season starts. sky / ground: small multipliers on the scene light.
 // rain: how many times as often it rains. In calendar order, starting with the Bangla new year.
 export const SEASONS = [
-  { id: 'grishmo', name: 'Grishmo', en: 'Summer', from: [4, 14], icon: 'tomato', crops: ['wheat', 'tomato', 'apple'], rain: 1, sky: [1.06, 1.0, 0.9], ground: [1.06, 1.0, 0.92] },
-  { id: 'borsha', name: 'Borsha', en: 'Monsoon', from: [6, 15], icon: 'corn', crops: ['carrot', 'corn'], rain: 2, sky: [0.92, 0.98, 1.0], ground: [0.9, 1.04, 0.96] },
+  { id: 'grishmo', name: 'Grishmo', en: 'Summer', from: [4, 14], icon: 'tomato', crops: ['wheat', 'tomato', 'mango'], rain: 1, sky: [1.06, 1.0, 0.9], ground: [1.06, 1.0, 0.92] },
+  { id: 'borsha', name: 'Borsha', en: 'Monsoon', from: [6, 15], icon: 'corn', crops: ['carrot', 'corn', 'tea'], rain: 2, sky: [0.92, 0.98, 1.0], ground: [0.9, 1.04, 0.96] },
   { id: 'shorot', name: 'Shorot', en: 'Early autumn', from: [8, 16], icon: 'pumpkin', crops: ['carrot', 'pumpkin'], rain: 1, sky: [0.96, 1.02, 1.08], ground: [1, 1, 1] },
   { id: 'hemonto', name: 'Hemonto', en: 'Harvest time', from: [10, 17], icon: 'rice', crops: ['wheat', 'corn', 'rice'], rain: 1, sky: [1.04, 1.0, 0.93], ground: [1.05, 1.0, 0.9] },
   { id: 'sheet', name: 'Sheet', en: 'Winter', from: [12, 16], icon: 'carrot', crops: ['carrot', 'strawberry', 'pitha', 'rosh'], rain: 0.7, sky: [0.98, 1.0, 1.04], ground: [1.04, 1.06, 1.1] },

@@ -24,10 +24,16 @@ export const ITEMS = {
   juice: { name: 'Juice', price: 110 },
   honey: { name: 'Honey', price: 130 },
   fish: { name: 'Fish', price: 95 },
+  // from across the river
+  mango: { name: 'Mango', price: 150 },
+  amshotto: { name: 'Amshotto', price: 270 },
+  tea_leaf: { name: 'Tea leaves', price: 75 },
+  tea: { name: 'Tea', price: 230 },
+  dudh_cha: { name: 'Milk tea', price: 360 },
 };
 
 export const CROPS = {
-  carrot: { grow: 5 }, wheat: { grow: 7 }, corn: { grow: 10 }, rice: { grow: 11 }, tomato: { grow: 13 }, strawberry: { grow: 15 }, pumpkin: { grow: 20 }, apple: { grow: 18 },
+  carrot: { grow: 5 }, wheat: { grow: 7 }, corn: { grow: 10 }, rice: { grow: 11 }, tomato: { grow: 13 }, strawberry: { grow: 15 }, pumpkin: { grow: 20 }, apple: { grow: 18 }, mango: { grow: 20 }, tea_leaf: { grow: 14 },
 };
 
 // Every building/area. kind: field | stall | pen | workshop | hut | truck
@@ -85,6 +91,18 @@ export const PLACES = [
   { id: 'stall_honey', kind: 'stall', item: 'honey', x: 61.5, z: 5.2, cost: 5500, after: 'beehive' },
   { id: 'fish_dock', kind: 'source', model: 'fish_dock', out: 'fish', time: 4, x: 64, z: -7, cost: 7500, after: 'stall_honey' },
   { id: 'stall_fish', kind: 'stall', item: 'fish', x: 67, z: 5.2, cost: 7000, after: 'fish_dock' },
+  // third zone across the river (see river.js): mangoes, tea, and a tea stall that needs milk from the first farm
+  { id: 'kheya', kind: 'ferry', x: 84, z: 2.6, cost: 12000, after: 'stall_fish', pad: [75.6, 2.6] },
+  { id: 'field_mango', kind: 'field', crop: 'mango', layout: { cols: 2, rows: 2, gap: 1.75 }, x: 104, z: -1, cost: 5000, after: 'kheya' },
+  { id: 'stall_mango', kind: 'stall', item: 'mango', x: 104.5, z: 5.2, cost: 6000, after: 'field_mango' },
+  { id: 'island_hut', kind: 'hut', model: 'helper_hut', x: 118, z: -1.5, cost: 8000, after: 'stall_mango' },
+  { id: 'amshotto_yard', kind: 'workshop', model: 'amshotto_yard', in: 'mango', out: 'amshotto', time: 5, x: 104, z: -9, cost: 9500, after: 'stall_mango' },
+  { id: 'stall_amshotto', kind: 'stall', item: 'amshotto', x: 110, z: 5.2, cost: 10000, after: 'amshotto_yard' },
+  { id: 'field_tea_leaf', kind: 'field', crop: 'tea_leaf', x: 111, z: -1, cost: 11500, after: 'stall_amshotto' },
+  { id: 'tea_house', kind: 'workshop', model: 'tea_factory', in: 'tea_leaf', out: 'tea', time: 4.5, x: 111, z: -9, cost: 13000, after: 'field_tea_leaf' },
+  { id: 'stall_tea', kind: 'stall', item: 'tea', x: 115.5, z: 5.2, cost: 13500, after: 'tea_house' },
+  { id: 'tea_tong', kind: 'workshop', model: 'tea_tong', in: 'tea', in2: 'milk', out: 'dudh_cha', time: 5, x: 118, z: -9, cost: 16000, after: 'stall_tea' },
+  { id: 'stall_dudh_cha', kind: 'stall', item: 'dudh_cha', x: 121, z: 5.2, cost: 18000, after: 'tea_tong' },
 ];
 export const PLACE = Object.fromEntries(PLACES.map(p => [p.id, p]));
 

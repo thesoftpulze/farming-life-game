@@ -3,7 +3,7 @@
 import * as sample from './sample.js';
 
 const files = [sample];
-for (const name of ['characters', 'animals', 'crops', 'items', 'buildings', 'nature', 'extra', 'village']) {
+for (const name of ['characters', 'animals', 'crops', 'items', 'buildings', 'nature', 'extra', 'village', 'river']) {
   try { files.push(await import(`./${name}.js`)); } catch (e) { if (!String(e).includes('Failed to fetch') && !String(e).includes('Cannot find')) console.warn('art', name, e); }
 }
 export const MODELS = Object.assign({}, ...files.map(f => f.models || {}));
